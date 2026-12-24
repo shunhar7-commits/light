@@ -200,13 +200,34 @@ with tab1:
         st.warning("Database is empty. Please add a model in the 'Add New Model' tab.")
     else:
         col_left, col_right = st.columns([1, 2])
-        with col_left:
-            st.subheader("Project & Selection")
-            project_title = st.text_input("PROJECT TITLE", placeholder="e.g., Stadium Renovation")
-            location = st.text_input("LOCATION", placeholder="e.g., Kuala Lumpur")
-            legend_code = st.text_input("LEGEND CODE", placeholder="e.g., FL-01")
-            model_name = st.selectbox("MODEL DESCRIPTION (主型号)", df["Model Description"].tolist())
-            addon_text = st.text_input("ADD-ON (Optional / 选填配件)", placeholder="e.g., c/w driver, c/w visor")
+       # 1. 关键词搜索
+search_q = st.text_input("🔍 Search (Model / Order Code / Wattage)", placeholder="e.g., 800W, GL2310025955, 9D")
+
+# 2. 级联筛选（若 CSV 有 Brand / Category 列可一并加入）
+f_col1, f_col2 = st.columns(2)
+series_options = ["All"] + sorted(df["Series"].dropna().unique().tolist())
+cct_options = ["All"] + sorted(df["CCT"].dropna().astype(str).unique().tolist())
+
+sel_series = f_col1.selectbox("Series", series_options)
+sel_cct = f_col2.selectbox("CCT", cct_options)
+
+filtered = df.copy()
+if sel_series != "All":
+    filtered = filtered[filtered["Series"] == sel_series]
+if sel_cct != "All":
+    filtered = filtered[filtered["CCT"].astype(str) == sel_cct]
+if search_q.strip():
+    q = search_q.strip().lower()
+    mask = (
+        filtered["Model Description"].astype(str).str.lower().str.contains(q, na=False)
+        | filtered["Order Code"].astype(str).str.lower().str.contains(q, na=False)
+        | filtered["Wattage (W)"].astype(str).str.lower().str.contains(q, na=False)
+    )
+    filtered = filtered[mask]
+
+st.caption(f"Matched: {len(filtered)} models")
+model_list = filtered["Model Description"].tolist() if not filtered.empty else df["Model Description"].tolist()
+model_name = st.selectbox("MODEL DESCRIPTION (主型号)", model_list)
 
             row = df[df["Model Description"] == model_name].iloc[0]
             pdf_bytes = build_pdf(row, project_title, location, legend_code, addon_text)
